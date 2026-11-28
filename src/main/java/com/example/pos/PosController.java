@@ -13,22 +13,20 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 @CrossOrigin(origins = "*")
+@SuppressWarnings("unchecked")
 public class PosController {
 
     @Autowired
     private JdbcTemplate jdbc;
 
-    // 1. Lookup item by custom QR code OR fallback HW-ID / numeric ID
     @GetMapping("/items/{qrCode}")
-    public Map<String, Object> getItemByQr(@PathVariable String qrCode) {
+    public Map getItemByQr(@PathVariable String qrCode) {
         String raw = qrCode.trim();
 
-        // NEW: Check custom qr_code column first
         List> rows = jdbc.queryForList(
             "SELECT item_id, qr_code, name, price, unit FROM products WHERE UPPER(qr_code) = UPPER(?)", raw
         );
 
-        // ORIGINAL: Fallback to HW-ID or numeric item_id
         if (rows.isEmpty()) {
             String cleanId = raw.toUpperCase().replace("HW-", "").trim();
             if (cleanId.matches("\\d+")) {
@@ -45,13 +43,11 @@ public class PosController {
         return rows.get(0);
     }
 
-    // 2. Owner: Add a new hardware item and assign custom QR or auto-generate HW-ID
     @PostMapping("/items")
-    public Map<String, Object> createItem(@RequestBody Map<String, Object> payload) {
+    public Map createItem(@RequestBody Map<String, Object> payload) {
         String name = payload.get("name").toString().trim();
         double price = Double.parseDouble(payload.get("price").toString());
         String unit = payload.get("unit").toString().trim();
-        // NEW: Read optional custom QR code
         String customQr = payload.get("qrCode") != null ? payload.get("qrCode").toString().trim() : "";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
@@ -68,7 +64,6 @@ public class PosController {
         }, keyHolder);
 
         int newId = keyHolder.getKey().intValue();
-        // NEW: Use custom QR if provided, otherwise default to HW-<id>
         String finalQr = customQr.isEmpty() ? "HW-" + newId : customQr;
         if (customQr.isEmpty()) {
             jdbc.update("UPDATE products SET qr_code = ? WHERE item_id = ?", finalQr, newId);
@@ -83,15 +78,13 @@ public class PosController {
         );
     }
 
-    // 3. List all items
     @GetMapping("/items")
-    public List> getAllItems() {
+    public List getAllItems() {
         return jdbc.queryForList("SELECT item_id, qr_code, name, price, unit FROM products ORDER BY item_id DESC");
     }
 
-    // 4. Save completed checkout with decimal quantities
     @PostMapping("/checkout")
-    public Map<String, Object> checkout(@RequestBody Map<String, Object> payload) {
+    public Map checkout(@RequestBody Map<String, Object> payload) {
         double total = Double.parseDouble(payload.get("total").toString());
         List> items = (List>) payload.get("items");
 
@@ -122,9 +115,8 @@ public class PosController {
         return Map.of("status", "success", "orderId", orderId);
     }
 
-    // 5. Owner Analytics: Daily sales & item quantity breakdown
     @GetMapping("/owner/sales")
-    public Map<String, Object> getDailySales(@RequestParam String date) {
+    public Map getDailySales(@RequestParam String date) {
         Map<String, Object> summary = jdbc.queryForMap(
             "SELECT COALESCE(SUM(total_amount), 0) AS totalRevenue, COUNT(*) AS totalOrders " +
             "FROM orders WHERE sale_date = ?", date
