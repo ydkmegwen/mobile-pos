@@ -18,53 +18,78 @@ public class PosController {
     @Autowired
     private JdbcTemplate jdbc;
 
+    // 1. Lookup item by custom QR code OR fallback HW-ID / numeric ID
     @GetMapping("/items/{qrCode}")
     public Map<String, Object> getItemByQr(@PathVariable String qrCode) {
-        String cleanId = qrCode.toUpperCase().replace("HW-", "").trim();
-        int itemId = Integer.parseInt(cleanId);
+        String raw = qrCode.trim();
 
+        // NEW: Check custom qr_code column first
         List> rows = jdbc.queryForList(
-            "SELECT item_id, name, price, unit FROM products WHERE item_id = ?", itemId
+            "SELECT item_id, qr_code, name, price, unit FROM products WHERE UPPER(qr_code) = UPPER(?)", raw
         );
+
+        // ORIGINAL: Fallback to HW-ID or numeric item_id
+        if (rows.isEmpty()) {
+            String cleanId = raw.toUpperCase().replace("HW-", "").trim();
+            if (cleanId.matches("\\d+")) {
+                rows = jdbc.queryForList(
+                    "SELECT item_id, qr_code, name, price, unit FROM products WHERE item_id = ?",
+                    Integer.parseInt(cleanId)
+                );
+            }
+        }
+
         if (rows.isEmpty()) {
             throw new RuntimeException("Item not found");
         }
         return rows.get(0);
     }
 
+    // 2. Owner: Add a new hardware item and assign custom QR or auto-generate HW-ID
     @PostMapping("/items")
     public Map<String, Object> createItem(@RequestBody Map<String, Object> payload) {
-        String name = payload.get("name").toString();
+        String name = payload.get("name").toString().trim();
         double price = Double.parseDouble(payload.get("price").toString());
-        String unit = payload.get("unit").toString();
+        String unit = payload.get("unit").toString().trim();
+        // NEW: Read optional custom QR code
+        String customQr = payload.get("qrCode") != null ? payload.get("qrCode").toString().trim() : "";
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
             PreparedStatement ps = connection.prepareStatement(
-                "INSERT INTO products (name, price, unit) VALUES (?, ?, ?)",
+                "INSERT INTO products (name, price, unit, qr_code) VALUES (?, ?, ?, ?)",
                 Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, name);
             ps.setDouble(2, price);
             ps.setString(3, unit);
+            ps.setString(4, customQr.isEmpty() ? null : customQr);
             return ps;
         }, keyHolder);
 
         int newId = keyHolder.getKey().intValue();
+        // NEW: Use custom QR if provided, otherwise default to HW-<id>
+        String finalQr = customQr.isEmpty() ? "HW-" + newId : customQr;
+        if (customQr.isEmpty()) {
+            jdbc.update("UPDATE products SET qr_code = ? WHERE item_id = ?", finalQr, newId);
+        }
+
         return Map.of(
             "item_id", newId,
-            "qrCode", "HW-" + newId,
+            "qrCode", finalQr,
             "name", name,
             "price", price,
             "unit", unit
         );
     }
 
+    // 3. List all items
     @GetMapping("/items")
     public List> getAllItems() {
-        return jdbc.queryForList("SELECT item_id, name, price, unit FROM products ORDER BY item_id DESC");
+        return jdbc.queryForList("SELECT item_id, qr_code, name, price, unit FROM products ORDER BY item_id DESC");
     }
 
+    // 4. Save completed checkout with decimal quantities
     @PostMapping("/checkout")
     public Map<String, Object> checkout(@RequestBody Map<String, Object> payload) {
         double total = Double.parseDouble(payload.get("total").toString());
@@ -97,6 +122,7 @@ public class PosController {
         return Map.of("status", "success", "orderId", orderId);
     }
 
+    // 5. Owner Analytics: Daily sales & item quantity breakdown
     @GetMapping("/owner/sales")
     public Map<String, Object> getDailySales(@RequestParam String date) {
         Map<String, Object> summary = jdbc.queryForMap(
