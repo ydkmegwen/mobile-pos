@@ -13,7 +13,7 @@ import java.util.*;
 @RestController
 @RequestMapping("/api")
 @CrossOrigin(origins = "*")
-@SuppressWarnings("unchecked")
+@SuppressWarnings({"unchecked", "rawtypes"})
 public class PosController {
 
     @Autowired
@@ -23,7 +23,7 @@ public class PosController {
     public Map getItemByQr(@PathVariable String qrCode) {
         String raw = qrCode.trim();
 
-        List> rows = jdbc.queryForList(
+        List rows = jdbc.queryForList(
             "SELECT item_id, qr_code, name, price, unit FROM products WHERE UPPER(qr_code) = UPPER(?)", raw
         );
 
@@ -40,11 +40,11 @@ public class PosController {
         if (rows.isEmpty()) {
             throw new RuntimeException("Item not found");
         }
-        return rows.get(0);
+        return (Map) rows.get(0);
     }
 
     @PostMapping("/items")
-    public Map createItem(@RequestBody Map<String, Object> payload) {
+    public Map createItem(@RequestBody Map payload) {
         String name = payload.get("name").toString().trim();
         double price = Double.parseDouble(payload.get("price").toString());
         String unit = payload.get("unit").toString().trim();
@@ -84,9 +84,9 @@ public class PosController {
     }
 
     @PostMapping("/checkout")
-    public Map checkout(@RequestBody Map<String, Object> payload) {
+    public Map checkout(@RequestBody Map payload) {
         double total = Double.parseDouble(payload.get("total").toString());
-        List> items = (List>) payload.get("items");
+        List items = (List) payload.get("items");
 
         KeyHolder keyHolder = new GeneratedKeyHolder();
         jdbc.update(connection -> {
@@ -100,7 +100,8 @@ public class PosController {
 
         int orderId = keyHolder.getKey().intValue();
 
-        for (Map<String, Object> item : items) {
+        for (Object obj : items) {
+            Map item = (Map) obj;
             jdbc.update(
                 "INSERT INTO order_items (order_id, item_id, product_name, unit, quantity, subtotal) VALUES (?, ?, ?, ?, ?, ?)",
                 orderId,
@@ -117,18 +118,18 @@ public class PosController {
 
     @GetMapping("/owner/sales")
     public Map getDailySales(@RequestParam String date) {
-        Map<String, Object> summary = jdbc.queryForMap(
+        Map summary = jdbc.queryForMap(
             "SELECT COALESCE(SUM(total_amount), 0) AS totalRevenue, COUNT(*) AS totalOrders " +
             "FROM orders WHERE sale_date = ?", date
         );
 
-        List> itemBreakdown = jdbc.queryForList(
+        List itemBreakdown = jdbc.queryForList(
             "SELECT oi.product_name AS name, oi.unit AS unit, SUM(oi.quantity) AS totalQty, SUM(oi.subtotal) AS itemRevenue " +
             "FROM order_items oi JOIN orders o ON oi.order_id = o.order_id " +
             "WHERE o.sale_date = ? GROUP BY oi.item_id, oi.product_name, oi.unit ORDER BY totalQty DESC", date
         );
 
-        Map<String, Object> response = new HashMap<>();
+        Map response = new HashMap();
         response.put("summary", summary);
         response.put("items", itemBreakdown);
         return response;
