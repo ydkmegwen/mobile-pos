@@ -1,10 +1,9 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Hardware QR POS</title>
+    <title>SM Hardware QR POS</title>
     <link rel="stylesheet" href="style.css">
     <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <script src="https://unpkg.com/html5-qrcode"></script>
@@ -13,7 +12,7 @@
 <body>
 
     <header class="top-bar">
-        <h1>Hardware POS</h1>
+        <h1>SM Hardware POS</h1>
         <div class="role-switch">
             <button id="btnCashierView" class="active">Cashier</button>
             <button id="btnOwnerView">Owner</button>
@@ -82,8 +81,16 @@
     <!-- OWNER DAILY ANALYTICS & QR GENERATOR VIEW -->
     <main id="ownerSection" style="display: none;">
         <div class="card">
-            <h2>Add Hardware Item & Generate QR</h2>
+            <h2>Add Hardware Item &amp; Generate QR</h2>
             <div class="form-stack">
+                <!-- NEW: Custom QR Code input + Scan QR button -->
+                <div class="row-inputs" style="margin-top:0;">
+                    <input type="text" id="newItemQr" placeholder="QR Code (optional, auto-generates if blank)">
+                    <button type="button" id="btnOwnerScanQr" class="btn-secondary" style="width:auto; white-space:nowrap;">Scan QR</button>
+                </div>
+                <div id="ownerQrReader" style="width:100%; border-radius:8px; overflow:hidden; display:none;"></div>
+
+                <!-- ORIGINAL: Item Name, Price, Unit, Save Button -->
                 <input type="text" id="newItemName" placeholder="Item Name (e.g. G.I. Pipe 1/2)">
                 <div class="row-inputs">
                     <input type="number" id="newItemPrice" step="0.01" placeholder="Price">
@@ -95,7 +102,7 @@
                         <option value="set">set</option>
                     </select>
                 </div>
-                <button id="btnCreateItem" class="btn-primary">Save & Generate QR</button>
+                <button id="btnCreateItem" class="btn-primary">Save &amp; Generate QR</button>
             </div>
 
             <div id="generatedQrBox" style="display:none; text-align:center; margin-top:16px; padding-top:12px; border-top:1px dashed #ccc;">
@@ -103,6 +110,21 @@
                 <p id="generatedQrLabel" style="font-weight:bold; margin:8px 0 0;"></p>
                 <small>Screenshot or print this QR for your counter sheet</small>
             </div>
+        </div>
+
+        <!-- NEW: Registered QR Catalog list -->
+        <div class="card">
+            <h2>Registered QR Catalog</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>QR Code</th>
+                        <th>Item</th>
+                        <th>Price</th>
+                    </tr>
+                </thead>
+                <tbody id="catalogItemsBody"></tbody>
+            </table>
         </div>
 
         <div class="card filter-bar">
