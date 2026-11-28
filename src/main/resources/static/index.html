@@ -1,1 +1,142 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hardware QR POS</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+</head>
+<body>
+
+    <header class="top-bar">
+        <h1>Hardware POS</h1>
+        <div class="role-switch">
+            <button id="btnCashierView" class="active">Cashier</button>
+            <button id="btnOwnerView">Owner</button>
+        </div>
+    </header>
+
+    <!-- CASHIER QR SCANNER & CART VIEW -->
+    <main id="cashierSection">
+        <div class="card">
+            <div id="reader"></div>
+            <button id="btnToggleCam" class="btn-secondary">Start QR Scanner</button>
+            
+            <div class="manual-input">
+                <input type="text" id="qrInput" placeholder="Enter QR code (e.g. HW-1)...">
+                <button id="btnManualAdd" class="btn-primary">Lookup</button>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Current Cart</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Qty</th>
+                        <th>Subtotal</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody id="cartBody"></tbody>
+            </table>
+
+            <div class="totals-box">
+                <div class="row"><span>Subtotal:</span> <span id="lblSubtotal">0.00</span></div>
+                <div class="row"><span>Tax (12%):</span> <span id="lblTax">0.00</span></div>
+                <div class="row grand"><span>Total:</span> <span id="lblTotal">0.00</span></div>
+            </div>
+
+            <button id="btnCheckout" class="btn-success">Complete Checkout</button>
+        </div>
+    </main>
+
+    <!-- QUANTITY PROMPT MODAL -->
+    <div id="qtyModal" class="modal-backdrop" style="display: none;">
+        <div class="modal-card">
+            <h3 id="modalItemName">Item Name</h3>
+            <p id="modalItemPrice">0.00 / pcs</p>
+            
+            <label for="modalQtyInput">How many <strong id="modalUnitLabel">pcs</strong>?</label>
+            <input type="number" id="modalQtyInput" step="0.01" min="0.01" value="1" inputmode="decimal">
+            
+            <div class="quick-qty-btns">
+                <button type="button" class="btn-qty-preset" data-val="1">1</button>
+                <button type="button" class="btn-qty-preset" data-val="2">2</button>
+                <button type="button" class="btn-qty-preset" data-val="5">5</button>
+                <button type="button" class="btn-qty-preset" data-val="10">10</button>
+            </div>
+
+            <div class="modal-actions">
+                <button id="btnCancelQty" class="btn-secondary">Cancel</button>
+                <button id="btnConfirmQty" class="btn-success" style="margin-top:0;">Add to Cart</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- OWNER DAILY ANALYTICS & QR GENERATOR VIEW -->
+    <main id="ownerSection" style="display: none;">
+        <div class="card">
+            <h2>Add Hardware Item & Generate QR</h2>
+            <div class="form-stack">
+                <input type="text" id="newItemName" placeholder="Item Name (e.g. G.I. Pipe 1/2)">
+                <div class="row-inputs">
+                    <input type="number" id="newItemPrice" step="0.01" placeholder="Price">
+                    <select id="newItemUnit">
+                        <option value="pcs">pcs</option>
+                        <option value="kg">kg</option>
+                        <option value="m">meters</option>
+                        <option value="box">box</option>
+                        <option value="set">set</option>
+                    </select>
+                </div>
+                <button id="btnCreateItem" class="btn-primary">Save & Generate QR</button>
+            </div>
+
+            <div id="generatedQrBox" style="display:none; text-align:center; margin-top:16px; padding-top:12px; border-top:1px dashed #ccc;">
+                <div id="qrcodeCanvas" style="display:inline-block;"></div>
+                <p id="generatedQrLabel" style="font-weight:bold; margin:8px 0 0;"></p>
+                <small>Screenshot or print this QR for your counter sheet</small>
+            </div>
+        </div>
+
+        <div class="card filter-bar">
+            <label for="salesDate">Sales Date:</label>
+            <input type="date" id="salesDate">
+            <button id="btnLoadSales" class="btn-primary">View</button>
+        </div>
+
+        <div class="kpi-grid">
+            <div class="kpi-card">
+                <span>Daily Revenue</span>
+                <strong id="kpiRevenue">0.00</strong>
+            </div>
+            <div class="kpi-card">
+                <span>Total Orders</span>
+                <strong id="kpiOrders">0</strong>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>Items Sold Breakdown</h2>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Item Name</th>
+                        <th>Qty Sold</th>
+                        <th>Total Earned</th>
+                    </tr>
+                </thead>
+                <tbody id="ownerItemsBody"></tbody>
+            </table>
+        </div>
+    </main>
+
+    <script src="app.js"></script>
+</body>
+</html>
